@@ -1,0 +1,3 @@
+# Tools pinned for local development and CI. Python itself comes from .python-version through uv.
+[tools]
+uv = "{{UV_VERSION}}"

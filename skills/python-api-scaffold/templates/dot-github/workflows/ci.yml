@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: {{RUNNER}}
+    steps:
+      - uses: {{USES_CHECKOUT}}
+        with:
+          persist-credentials: false
+      - uses: {{USES_MISE}}
+        with:
+          version: {{MISE_VERSION}}
+      - run: make setup
+      - run: make check
+
+  image:
+    runs-on: {{RUNNER}}
+    steps:
+      - uses: {{USES_CHECKOUT}}
+        with:
+          persist-credentials: false
+      - run: make image-check

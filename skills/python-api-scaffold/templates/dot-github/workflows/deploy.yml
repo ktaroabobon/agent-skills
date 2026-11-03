@@ -1,0 +1,85 @@
+# Deployment is the other place, besides the runtime stage of the Dockerfile, that depends on the
+# target ({{TARGET}}). It runs only by hand and needs the repository variables listed under `env`.
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+{{#if aws}}
+  id-token: write
+{{/if}}
+{{#if container}}
+  packages: write
+{{/if}}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: {{RUNNER}}
+    env:
+      TAG: ${{ github.sha }}
+{{#if aws}}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY_URI: ${{ vars.ECR_REPOSITORY_URI }}
+{{/if}}
+{{#if lambda}}
+      LAMBDA_FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME }}
+{{/if}}
+{{#if ecs}}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+      ECS_CONTAINER_NAME: ${{ vars.ECS_CONTAINER_NAME }}
+{{/if}}
+    steps:
+      - uses: {{USES_CHECKOUT}}
+        with:
+          persist-credentials: false
+{{#if aws}}
+      - uses: {{USES_AWS_CREDENTIALS}}
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Push the runtime image to ECR
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR_REPOSITORY_URI%%/*}"
+          make image IMAGE="$ECR_REPOSITORY_URI" TAG="$TAG"
+          docker push "$ECR_REPOSITORY_URI:$TAG"
+{{/if}}
+{{#if lambda}}
+      - name: Point the function at the new image
+        run: |
+          aws lambda update-function-code --function-name "$LAMBDA_FUNCTION_NAME" --image-uri "$ECR_REPOSITORY_URI:$TAG"
+          aws lambda wait function-updated-v2 --function-name "$LAMBDA_FUNCTION_NAME"
+{{/if}}
+{{#if ecs}}
+      - name: Roll the service onto a task definition with the new image
+        run: |
+          current="$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' --output text)"
+          aws ecs describe-task-definition --task-definition "$current" --query taskDefinition \
+            | jq --arg name "$ECS_CONTAINER_NAME" --arg image "$ECR_REPOSITORY_URI:$TAG" '
+                .containerDefinitions |= map(if .name == $name then .image = $image else . end)
+                | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities,
+                      .registeredAt, .registeredBy)' > taskdef.json
+          next="$(aws ecs register-task-definition --cli-input-json file://taskdef.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text)"
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$next" >/dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+{{/if}}
+{{#if container}}
+      - name: Push the runtime image to GitHub Container Registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          make image IMAGE="$image" TAG="$TAG"
+          docker push "$image:$TAG"
+          echo "pushed $image:$TAG" >> "$GITHUB_STEP_SUMMARY"
+{{/if}}

@@ -1,0 +1,6 @@
+language: {{CODERABBIT_LANGUAGE}}
+reviews:
+  auto_review:
+    enabled: true
+    # Review pull requests into any branch, not only the default one.
+    base_branches: [".*"]

@@ -1,0 +1,93 @@
+[project]
+name = "{{PROJECT_NAME}}"
+version = "{{PROJECT_VERSION}}"
+description = "Schema-first web API"
+readme = "README.md"
+requires-python = "=={{PYTHON_MINOR}}.*"
+dependencies = [
+    "fastapi=={{PYPI_FASTAPI}}",
+    "pydantic=={{PYPI_PYDANTIC}}",
+    "typing-extensions=={{PYPI_TYPING_EXTENSIONS}}",
+    "uvicorn=={{PYPI_UVICORN}}",
+]
+
+[dependency-groups]
+dev = [
+    "datamodel-code-generator=={{PYPI_DATAMODEL_CODE_GENERATOR}}",
+    "httpx2=={{PYPI_HTTPX2}}",
+    "import-linter=={{PYPI_IMPORT_LINTER}}",
+    "mypy=={{PYPI_MYPY}}",
+    "pre-commit=={{PYPI_PRE_COMMIT}}",
+    "pytest=={{PYPI_PYTEST}}",
+    "ruff=={{PYPI_RUFF}}",
+]
+
+[build-system]
+requires = ["uv_build=={{PYPI_UV_BUILD}}"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "{{PACKAGE}}"
+
+# openapi.yaml -> src/{{PACKAGE}}/entrypoints/http/generated/ (models, routes, service Protocols).
+# Implementations live in entrypoints/http/services/, which generation writes once and never overwrites.
+[tool.datamodel-codegen]
+input = "openapi.yaml"
+input-file-type = "openapi"
+openapi-scopes = ["schemas", "api"]
+output-model-type = "pydantic_v2.BaseModel"
+preset = "{{DMCG_PRESET}}"
+output = "src/{{PACKAGE}}/entrypoints/http/generated/models.py"
+generate-server = "fastapi"
+server-output = "src/{{PACKAGE}}/entrypoints/http/generated"
+server-package = "{{PACKAGE}}.entrypoints.http.generated"
+server-model-package = "{{PACKAGE}}.entrypoints.http.generated.models"
+
+[tool.ruff]
+target-version = "py{{PYTHON_NODOT}}"
+line-length = 100
+extend-exclude = ["src/{{PACKAGE}}/entrypoints/http/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+# ruff format decides line breaks; long strings and docstrings are left as they are.
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "{{PYTHON_MINOR}}"
+strict = true
+files = ["src", "tests", "scripts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers"]
+
+# Layers: entrypoints | adapters -> application -> domain.
+# The package root (main.py, __main__.py) is the composition root and sits outside the layers.
+[tool.importlinter]
+root_package = "{{PACKAGE}}"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Dependencies point inward: entrypoints | adapters -> application -> domain"
+type = "layers"
+containers = ["{{PACKAGE}}"]
+layers = ["entrypoints | adapters", "application", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "Only entrypoints use the web framework"
+type = "forbidden"
+source_modules = ["{{PACKAGE}}.domain", "{{PACKAGE}}.application", "{{PACKAGE}}.adapters"]
+forbidden_modules = ["fastapi", "starlette", "uvicorn"]
+
+[[tool.importlinter.contracts]]
+name = "Only adapters use cloud SDKs"
+type = "forbidden"
+source_modules = ["{{PACKAGE}}.domain", "{{PACKAGE}}.application", "{{PACKAGE}}.entrypoints"]
+forbidden_modules = ["boto3", "botocore"]
+
+[[tool.importlinter.contracts]]
+name = "Validation library stays at the edges (entrypoints, adapters)"
+type = "forbidden"
+source_modules = ["{{PACKAGE}}.domain", "{{PACKAGE}}.application"]
+forbidden_modules = ["pydantic", "pydantic_core"]

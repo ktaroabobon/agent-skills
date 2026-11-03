@@ -20,6 +20,7 @@
 | [`find-skills`](skills/find-skills/SKILL.md) | 依頼に合う既存スキルを、手元 → このリポジトリ → GitHub / skills.sh の順に探し、中身を確かめてから提案する |
 | [`browser-use`](skills/browser-use/SKILL.md) | browser-use CLI で実ブラウザを操作する。upstream 公式スキルの写し(更新手順つき) |
 | [`agents-onboarding`](skills/agents-onboarding/SKILL.md) | 任意のリポジトリに AI エージェント向けの開発基盤(rules / スキル / AGENTS.md / Claude Code・Codex 両方で効く hooks)を一式整備する |
+| [`python-api-scaffold`](skills/python-api-scaffold/SKILL.md) | 空のリポジトリに、スキーマ先行(openapi.yaml → FastAPI の入口を生成)・4 層を import-linter で検査・dev と runtime の 2 段の Dockerfile で動く Python の Web API の土台を作る。動かす先は Lambda / ECS / ただのコンテナ。版は生成のたびに最新の安定版を調べて固定する |
 | [`openapi-rfc-compliance`](skills/openapi-rfc-compliance/SKILL.md) | OpenAPI 定義と API 実装の RFC / デファクト準拠を 10 領域で検査し、証拠つきで報告する |
 | [`skill-creator`](skills/skill-creator/SKILL.md) | このリポジトリにスキルを作る・直す。Claude Code 機能の棚卸しと frontmatter 検証を経て公開まで導く |
 

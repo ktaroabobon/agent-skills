@@ -1,0 +1,26 @@
+openapi: {{OPENAPI_VERSION}}
+info:
+  title: {{PROJECT_NAME}}
+  version: {{PROJECT_VERSION}}
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      tags: [health]
+      summary: Report that the service is up
+      responses:
+        "200":
+          description: The service is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
