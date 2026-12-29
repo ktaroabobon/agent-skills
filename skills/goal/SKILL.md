@@ -13,7 +13,7 @@ hooks:
           command: "bash ${CLAUDE_SKILL_DIR}/hooks/no-ai-attribution.sh"
           timeout: 10
         - type: command
-          command: "bash ${CLAUDE_SKILL_DIR}/hooks/no-destructive-git.sh"
+          command: "python3 ${CLAUDE_SKILL_DIR}/hooks/no-destructive-git.py"
           timeout: 10
     - matcher: "*"
       hooks:
@@ -154,7 +154,7 @@ commit の前に差分そのものを読む:
 | hook | イベント | 何をするか |
 |------|---------|-----------|
 | `hooks/no-ai-attribution.sh` | PreToolUse(`git commit`) | AI ツールの署名が含まれる commit を `exit 2` でブロックする。署名の形だけを見るので、AI ツールに言及したメッセージ自体は通る |
-| `hooks/no-destructive-git.sh` | PreToolUse(Bash) | `git reset --hard` / `git clean -f` / 作業ツリー全体の `checkout`・`restore` / force push / `stash drop`・`clear` / `branch -D` をブロックする。パスを指定した `restore` と `restore --staged .` は通る。コマンド文字列を見るので、`&&` や `;` でつないだ後続も対象 |
+| `hooks/no-destructive-git.py` | PreToolUse(Bash) | `git reset --hard` / `git clean -f` / 作業ツリー全体の `checkout`・`restore` / 変更を捨てる切り替え(`checkout -f`・`switch --discard-changes`) / force push(`+main` の形を含む) / `stash drop`・`clear` / `branch -D`・`-f` をブロックする。パスを指定した `restore` と `restore --staged .` は通る。コマンドを単語に分けて判定するので、`&&` や `;` でつないだ後続、`bash -c` や `$( )` の中も対象で、コミットメッセージに操作の名前を書いただけなら通る |
 | `hooks/record-baseline.sh` + `hooks/stop-dirty-tree.sh` | PreToolUse(初回のみ) + Stop | 起動時点の `git status` を控え、最終回答の前にこのセッションで作った未コミットの変更が残っていれば 1 回だけ差し戻す。元からあった差分は数えない。差し戻しはセッションに 1 回まで(無限ループにしない) |
 
 ## 完了時に返すもの

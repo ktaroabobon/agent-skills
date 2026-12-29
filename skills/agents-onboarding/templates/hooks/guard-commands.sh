@@ -30,12 +30,12 @@ block() {
 ONE_LINE=$(printf '%s' "$CMD" | tr '\n' ' ')
 
 # force push: --force / -f / --force=... を禁止。--force-with-lease は通す
-if printf '%s' "$ONE_LINE" | grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push([[:space:]]+[^[:space:]]+)*[[:space:]]+(--force|-f)([[:space:]]|$|=)'; then
+if grep -qE 'git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push([[:space:]]+[^[:space:]]+)*[[:space:]]+(--force|-f)([[:space:]]|$|=)' <<<"$ONE_LINE"; then
   block "force push は禁止(AGENTS.md Prohibited Actions)。履歴を書き換える必要があるならユーザーに --force-with-lease を提案し、実行はユーザーに委ねる。"
 fi
 
 # secrets へのシェル経由の書き込み(リダイレクト / tee)
-if printf '%s' "$ONE_LINE" | grep -qE '(>|>>|tee([[:space:]]+-a)?)[[:space:]]*([^[:space:]]*/)?{{SECRET_PATH}}([[:space:]]|$)'; then
+if grep -qE '(>|>>|tee([[:space:]]+-a)?)[[:space:]]*([^[:space:]]*/)?{{SECRET_PATH}}([[:space:]]|$)' <<<"$ONE_LINE"; then
   block "secrets への書き込みは禁止(.agents/rules/security.md)。値は {{SECRETS_MECHANISM}} 経由で扱う。"
 fi
 

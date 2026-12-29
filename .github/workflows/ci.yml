@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: スキルの frontmatter と構造
+        run: python3 skills/skill-creator/scripts/validate_skill.py skills/*/
+
+      - name: hook のテスト
+        run: python3 -m unittest discover -s tests -v
+
+      - name: shellcheck
+        # templates/ の {{...}} は置き換える前の目印なので、エラーだけを見る
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=error
+
+      - name: mod の検証とテスト
+        run: |
+          npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.358
+          for mod in mods/*/; do
+            claude plugin validate "$mod"
+            claude plugin test "$mod"
+          done

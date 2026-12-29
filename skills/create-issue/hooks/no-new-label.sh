@@ -18,7 +18,9 @@ else
 fi
 [ -z "$CMD" ] && exit 0
 
-FLAT=$(printf '%s' "$CMD" | tr '\n' ' ')
+# 行末の \ による継続をつなぎ、&& ; || と改行で区切った断片ごとに検査する。
+# 別のコマンドの -f / -F を、gh api のフィールドと取り違えないため
+PARTS=$(printf '%s' "$CMD" | sed -e ':a' -e '/\\$/N' -e 's/\\\n/ /' -e 'ta' | awk '{gsub(/&&|\|\||;/, "\n")} 1')
 
 block() {
   cat >&2 <<MSG
@@ -35,16 +37,26 @@ MSG
   exit 2
 }
 
-case "$FLAT" in
-  *"gh label create"* | *"gh label clone"*)
-    block "ラベルを新規作成しようとしています。" ;;
-esac
+# gh api がデータを作るか。メソッドを省くと、フィールドか --input があるときに POST になる
+is_post() {
+  local method
+  method=$(printf '%s' "$1" | grep -oE -- '(-X|--method)[[:space:]=]*[A-Za-z]+' | head -1 | sed -E 's/^(-X|--method)[[:space:]=]*//' | tr '[:lower:]' '[:upper:]')
+  if [ -n "$method" ]; then
+    [ "$method" = POST ]
+    return
+  fi
+  grep -qE -- '(^|[[:space:]])(-f|-F|--field|--raw-field|--input)' <<<"$1"
+}
 
-# gh api 経由の作成 (POST .../labels)
-if printf '%s' "$FLAT" | grep -qE 'gh api' \
-  && printf '%s' "$FLAT" | grep -qE -- '-X[[:space:]]*POST|--method[[:space:]]*POST' \
-  && printf '%s' "$FLAT" | grep -qE '/labels(\b|$)'; then
-  block "gh api 経由でラベルを新規作成しようとしています。"
-fi
+while IFS= read -r part; do
+  if grep -qE '(^|[^[:alnum:]_-])gh([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*[[:space:]]+label[[:space:]]+(create|clone)([[:space:]]|$)' <<<"$part"; then
+    block "ラベルを新規作成しようとしています。"
+  fi
+  if grep -qE '(^|[^[:alnum:]_-])gh[[:space:]]+api([[:space:]]|$)' <<<"$part" \
+    && grep -qE '/labels([^[:alnum:]_-]|$)' <<<"$part" \
+    && is_post "$part"; then
+    block "gh api 経由でラベルを新規作成しようとしています。"
+  fi
+done <<<"$PARTS"
 
 exit 0

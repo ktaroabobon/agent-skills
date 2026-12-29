@@ -65,9 +65,12 @@ Codex は `--agent codex`。特定リポジトリだけなら `--scope project`(
 
 ```bash
 python3 skills/skill-creator/scripts/validate_skill.py skills/*/   # frontmatter・構造・互換性
+python3 -m unittest discover -s tests                               # hook のテスト
 gh skill publish --dry-run                                          # 全スキルを spec で検証
 gh skill publish --tag vX.Y.Z                                       # リリース
 ```
+
+CI(`.github/workflows/ci.yml`)が、構造の検証・hook のテスト・shellcheck・mod のテストを PR ごとに実行する。hook を変えるときは、先に `tests/test_hooks.py` へ止めるコマンドと通すコマンドを足す。
 
 mod は `claude plugin validate mods/<name>` と `claude plugin test mods/<name>` で確かめる。
 
