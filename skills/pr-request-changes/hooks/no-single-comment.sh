@@ -19,16 +19,11 @@ else
 fi
 [ -z "$CMD" ] && exit 0
 
-FLAT=$(printf '%s' "$CMD" | tr '\n' ' ')
+# 行末の \ による継続をつなぎ、&& ; || と改行で区切った断片ごとに検査する。
+# 別のコマンドの -f / -F を、gh api のフィールドと取り違えないため
+PARTS=$(printf '%s' "$CMD" | sed -e ':a' -e '/\\$/N' -e 's/\\\n/ /' -e 'ta' | awk '{gsub(/&&|\|\||;/, "\n")} 1')
 
-# gh api でなければ関係ない
-printf '%s' "$FLAT" | grep -qE '(^|[[:space:]])gh[[:space:]]+api([[:space:]]|$)' || exit 0
-
-# POST でなければ関係ない (取得系の GET は通す)
-printf '%s' "$FLAT" | grep -qE -- '-X[[:space:]]*POST|--method[[:space:]]*POST' || exit 0
-
-# pulls/<n>/comments を叩いているか。pulls/<n>/reviews は通す。
-if printf '%s' "$FLAT" | grep -qE 'pulls/[0-9]+/comments(\b|$)'; then
+block() {
   cat >&2 <<'MSG'
 単発の inline comment (POST /pulls/{n}/comments) を投稿しようとしています。
 
@@ -42,6 +37,26 @@ review として束ねて投稿してください:
 このスキルの scripts/submit_review.py がこの形で投げます。
 MSG
   exit 2
-fi
+}
+
+# gh api がデータを作るか。メソッドを省くと、フィールドか --input があるときに POST になる
+is_post() {
+  local method
+  method=$(printf '%s' "$1" | grep -oE -- '(-X|--method)[[:space:]=]*[A-Za-z]+' | head -1 | sed -E 's/^(-X|--method)[[:space:]=]*//' | tr '[:lower:]' '[:upper:]')
+  if [ -n "$method" ]; then
+    [ "$method" = POST ]
+    return
+  fi
+  grep -qE -- '(^|[[:space:]])(-f|-F|--field|--raw-field|--input)' <<<"$1"
+}
+
+# pulls/<n>/comments への POST だけを止める。pulls/<n>/reviews と取得は通す。
+while IFS= read -r part; do
+  if grep -qE '(^|[^[:alnum:]_-])gh[[:space:]]+api([[:space:]]|$)' <<<"$part" \
+    && grep -qE 'pulls/[^/[:space:]]+/comments([^[:alnum:]_-]|$)' <<<"$part" \
+    && is_post "$part"; then
+    block
+  fi
+done <<<"$PARTS"
 
 exit 0

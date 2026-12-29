@@ -30,6 +30,18 @@ for ((i = 0; i < ${#TOKENS[@]}; i++)); do
   case "${TOKENS[i]}" in
     -F | --file | --body-file)
       f="${TOKENS[i + 1]:-}"
+      # 引用符で囲んだパスは、閉じの引用符までをつないでから外す
+      q="${f:0:1}"
+      if [ "$q" = '"' ] || [ "$q" = "'" ]; then
+        j=$((i + 1))
+        while [ "${#f}" -lt 2 ] || [ "${f: -1}" != "$q" ]; do
+          j=$((j + 1))
+          [ "$j" -lt "${#TOKENS[@]}" ] || break
+          f="$f ${TOKENS[j]}"
+        done
+        f="${f#"$q"}"
+        f="${f%"$q"}"
+      fi
       if [ -n "$f" ] && [ -r "$f" ]; then
         TEXT="$TEXT"$'\n'"$(cat "$f")"
       fi
@@ -42,7 +54,7 @@ PATTERN="$PATTERN"'|generated with[[:space:]]*\[?(claude|copilot)'
 PATTERN="$PATTERN"'|noreply@anthropic\.com'
 PATTERN="$PATTERN"'|🤖[[:space:]]*generated'
 
-if printf '%s' "$TEXT" | grep -qiE "$PATTERN"; then
+if grep -qiE "$PATTERN" <<<"$TEXT"; then
   cat >&2 <<'MSG'
 コミットメッセージ / PR 本文に AI ツールの署名が含まれています。
 このリポジトリの規約では次を残しません:
